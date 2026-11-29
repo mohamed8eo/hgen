@@ -28,9 +28,7 @@ void on_file(const char *path, void *ctx) {
   }
 }
 
-int cmd_sync(int argc, char **argv, int verbose, int dry_run) {
-  const char *target = argc > 2 ? argv[2] : ".";
-
+int cmd_sync(const char *target, int verbose, int dry_run) {
   SyncCtx ctx = {{0}, verbose, dry_run};
   struct stat info;
 
@@ -39,27 +37,36 @@ int cmd_sync(int argc, char **argv, int verbose, int dry_run) {
     return EXIT_FAILURE;
   }
 
+  int result = EXIT_SUCCESS;
+
   if (S_ISDIR(info.st_mode)) {
-    const char *root = project_find_root(target);
+    char *root = project_find_root(target);
     if (root == NULL) {
       fprintf(stderr, "hgen: no .hgen directory above %s; using defaults\n",
               target);
     }
-    if (project_walk(target, root, on_file, &ctx))
-      return EXIT_FAILURE;
-    free((void *)root);
+
+    int walk_rc = project_walk(target, root, on_file, &ctx);
+    free(root);
+
+    if (walk_rc != 0) {
+      result = EXIT_FAILURE;
+    }
   } else {
     on_file(target, &ctx);
   }
 
   int total = ctx.stats.created + ctx.stats.updated +
-              ctx.stats.skipped + ctx.stats.errors;
+              ctx.stats.unchanged + ctx.stats.skipped + ctx.stats.errors;
 
   fprintf(stderr,
-          "%d file%s changed, %d created(+), %d updated(~), %d unchanged, "
+          "%d file%s, %d created(+), %d updated(~), %d unchanged, "
           "%d skipped(-), %d errors(!)\n",
           total, total == 1 ? "" : "s", ctx.stats.created, ctx.stats.updated,
           ctx.stats.unchanged, ctx.stats.skipped, ctx.stats.errors);
 
-  return ctx.stats.errors > 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+  if (ctx.stats.errors > 0)
+    result = EXIT_FAILURE;
+
+  return result;
 }

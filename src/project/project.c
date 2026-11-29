@@ -62,13 +62,13 @@ static int walk(const char *start, const IgnoreList *list, FileCallback cb,
     if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
       continue;
 
-    char slash[4096];
-    int n = snprintf(slash, sizeof(slash), "%s/%s", start, entry->d_name);
+    char path[4096];
+    int n = snprintf(path, sizeof(path), "%s/%s", start, entry->d_name);
 
-    if (n < 0 || (size_t)n >= sizeof(slash))
+    if (n < 0 || (size_t)n >= sizeof(path))
       continue;
 
-    if (lstat(slash, &st) == -1)
+    if (lstat(path, &st) == -1)
       continue;
 
     /* Only now do we know whether the entry is a directory. */
@@ -76,14 +76,14 @@ static int walk(const char *start, const IgnoreList *list, FileCallback cb,
       continue;
 
     if (S_ISDIR(st.st_mode)) {
-      if (walk(slash, list, cb, ctx) == -1) {
-        fprintf(stderr, "Failed to open dir: %s\n", slash);
+      if (walk(path, list, cb, ctx) == -1) {
+        fprintf(stderr, "Failed to open dir: %s\n", path);
         result = -1;
       }
     } else if (S_ISREG(st.st_mode)) {
       if (!ends_with_c(entry->d_name))
         continue;
-      cb(slash, ctx);
+      cb(path, ctx);
     }
   }
   closedir(dir);

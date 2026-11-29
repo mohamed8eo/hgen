@@ -87,10 +87,45 @@ avoids collisions with user-written guards and keeps the guard a valid C
 identifier even when the filename starts with a digit (`1counter.c` produces
 `HGEN_1COUNTER_H`).
 
+### Project commands
+
+hgen can also operate on whole directories:
+
+```sh
+./build/hgen sync              # sync the current directory tree
+./build/hgen sync src/         # sync src/ and its subdirectories
+./build/hgen --dry-run sync    # preview all writes; change nothing
+./build/hgen --verbose sync    # one status line per file on stderr
+./build/hgen init              # create .hgen/ and .hgenignore here
+./build/hgen init <path>       # create them in <path>
+```
+
+`sync` walks the target tree recursively. For every `.c` file it runs the
+generate/update pipeline and reports create/update/skip/error counts on stderr.
+
+### Ignoring files (.hgenignore)
+
+A `.hgenignore` file in the project root tells `sync` which entries to skip.
+Its format:
+
+- Blank lines and `#` comment lines are skipped.
+- A bare name (e.g. `build`) skips that file or directory name everywhere.
+- A name ending in `/` (e.g. `build/`) skips only directories of that name.
+- `*` matches any run of characters (e.g. `*.o` skips every object file).
+- Matching is against the entry name (`d_name`), not the full path.
+
+If `.hgenignore` does not exist, built-in defaults are used:
+`.git`, `.hgen`, `build`, `node_modules`. Nothing is written to disk in that
+case — no `.hgen/` or `.hgenignore` is created automatically.
+
+The rules are loaded once per walk, at the root, and passed down through the
+recursive directory traversal.
+
 ## Project layout
 
 - `src/cli/` — command-line interface: `main.c` entry point, `cmd.c`/`cmd.h`
-  argument parsing and dispatch, `cmd_sync.c`/`cmd_sync.h` the sync command.
+  argument parsing and dispatch, `cmd_sync.c`/`cmd_sync.h` the sync command,
+  `cmd_init.c`/`cmd_init.h` the init command.
 - `src/core/` — low-level utilities with no internal deps: `buf.c` growable
   output buffer, `fileio.c` reading/writing whole files, `strip.c` comment and
   string/char-literal stripping state machine.
@@ -101,7 +136,9 @@ identifier even when the filename starts with a digit (`1counter.c` produces
   `source.c` struct removal and `#include` detection/insertion in the `.c`.
 - `src/sync/` — per-file orchestration (`sync.c`/`sync.h`): strip → scan →
   header → source, with create/update/skip reporting.
-- `src/project/` — directory walking (`project.c`/`project.h`).
+- `src/project/` — directory walking and ignore rules (`project.c`/`project.h`,
+  `ignore.c`/`ignore.h`): `project_walk` traverses a tree, `ignore_load`
+  parses `.hgenignore`, `ignore_match` decides whether to skip an entry.
 - `tests/` — unit tests (`test_*.c` + `test.h`), integration fixtures under
   `tests/fixtures/`, and golden expected outputs under `tests/expected/`.
 - `build/` — build output (gitignored).

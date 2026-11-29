@@ -11,7 +11,6 @@
 #include <limits.h>
 
 static const char *base = "build/test_project_tree";
-static const char *notfound_base = "/tmp/opencode/test_project_notfound";
 
 static char *abs_path(const char *rel) {
   return realpath(rel, NULL);
@@ -23,20 +22,14 @@ static void setup_tree(void) {
    * base/a/                  (has .hgen)
    * base/a/b/                (no .hgen -> finds base/a/.hgen)
    * base/a/b/c/              (no .hgen -> finds base/a/.hgen)
-   * base/x/                  (walks up to repo root .hgen)
    */
   mkdir(base, 0755);
   mkdir("build/test_project_tree/a", 0755);
   mkdir("build/test_project_tree/a/b", 0755);
   mkdir("build/test_project_tree/a/b/c", 0755);
-  mkdir("build/test_project_tree/x", 0755);
 
   /* Only base/a has a .hgen directory */
   mkdir("build/test_project_tree/a/.hgen", 0755);
-
-  /* Not-found tree under /tmp (no .hgen anywhere above) */
-  mkdir(notfound_base, 0755);
-  mkdir("/tmp/opencode/test_project_notfound/sub", 0755);
 }
 
 static void teardown_tree(void) {
@@ -44,11 +37,7 @@ static void teardown_tree(void) {
   rmdir("build/test_project_tree/a/b");
   rmdir("build/test_project_tree/a/.hgen");
   rmdir("build/test_project_tree/a");
-  rmdir("build/test_project_tree/x");
   rmdir(base);
-
-  rmdir("/tmp/opencode/test_project_notfound/sub");
-  rmdir(notfound_base);
 }
 
 static void test_find_root_inside_a(void) {
@@ -76,8 +65,16 @@ static void test_find_root_at_a(void) {
 }
 
 static void test_find_root_not_found(void) {
-  char *root = project_find_root("/tmp/opencode/test_project_notfound/sub");
-  CHECK(root == NULL);
+  /* Use mkdtemp so the directory exists but has no .hgen anywhere above it. */
+  char template[] = "/tmp/hgen_test_XXXXXX";
+  char *dir = mkdtemp(template);
+  CHECK(dir != NULL);
+  if (dir != NULL) {
+    char *root = project_find_root(dir);
+    CHECK(root == NULL);
+    free(root);
+    rmdir(dir);
+  }
 }
 
 static void test_find_root_missing_path(void) {

@@ -29,8 +29,10 @@ static int push_rule(IgnoreList *list, const char *pat, int dir_only) {
 /* Load the built-in defaults through the same push path. */
 static int load_defaults(IgnoreList *out) {
   for (size_t i = 0; i < DEFAULT_COUNT; i++)
-    if (push_rule(out, DEFAULTS[i], 0) != 0)
+    if (push_rule(out, DEFAULTS[i], 0) != 0) {
+      ignore_free(out);
       return -1;
+    }
   return 0;
 }
 
@@ -90,12 +92,14 @@ int ignore_load(const char *root, IgnoreList *out) {
   snprintf(path, (size_t)n, "%s/%s", root, HGENIGNORE);
 
   FILE *fp = fopen(path, "r");
+  int saved_errno = errno;
   free(path);
 
   if (fp == NULL) {
     /* Missing file is not an error: use built-in defaults, write nothing.
      * Any other error (permissions, etc.) is reported. */
-    if (errno != ENOENT) {
+    if (saved_errno != ENOENT) {
+      errno = saved_errno;
       perror("fopen");
       return -1;
     }

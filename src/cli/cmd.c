@@ -69,8 +69,8 @@ static void usage(FILE *stream, const char *prog) {
 /* cmd_sync reads its target from argv[2]; normalize the legacy form so a bare
    file path lands there too. */
 static int run_sync(char **argv, char *target, int verbose, int dry_run) {
-  char *sync_argv[] = {argv[0], "sync", target, NULL};
-  return cmd_sync(3, sync_argv, verbose, dry_run);
+  (void)argv;
+  return cmd_sync(target, verbose, dry_run);
 }
 
 int cmd_run(int argc, char **argv) {
@@ -90,8 +90,12 @@ int cmd_run(int argc, char **argv) {
 
   switch (cmd & CMD_COMMANDS) {
   case CMD_SYNC:
-  case CMD_AUTO_SYNC:
-    return cmd_sync(argc, argv, verbose, dry_run);
+  case CMD_AUTO_SYNC: {
+    char *target = command_path(argc, argv);
+    if (target == NULL)
+      target = ".";
+    return cmd_sync(target, verbose, dry_run);
+  }
   case CMD_INIT:
     return cmd_init(command_path(argc, argv));
   case CMD_NONE: {

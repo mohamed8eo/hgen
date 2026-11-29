@@ -13,6 +13,6 @@ typedef struct {
 } SyncCtx;
 
 void on_file(const char *path, void *ctx);
-int cmd_sync(int argc, char **argv, int verbose, int dry_run);
+int cmd_sync(const char *target, int verbose, int dry_run);
 
 #endif // !CMD_SYNC_H
