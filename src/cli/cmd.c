@@ -66,13 +66,6 @@ static void usage(FILE *stream, const char *prog) {
           prog, prog);
 }
 
-/* cmd_sync reads its target from argv[2]; normalize the legacy form so a bare
-   file path lands there too. */
-static int run_sync(char **argv, char *target, int verbose, int dry_run) {
-  (void)argv;
-  return cmd_sync(target, verbose, dry_run);
-}
-
 int cmd_run(int argc, char **argv) {
   CmdType cmd = parse_command(argc, argv);
 
@@ -92,8 +85,24 @@ int cmd_run(int argc, char **argv) {
   case CMD_SYNC:
   case CMD_AUTO_SYNC: {
     char *target = command_path(argc, argv);
-    if (target == NULL)
-      target = ".";
+    if (target == NULL) {
+      /* NULL means "no path" or "two or more paths". */
+      int npaths = 0;
+      for (int i = 1; i < argc; i++) {
+        const char *arg = argv[i];
+        if (arg[0] == '-' && arg[1] != '\0')
+          continue;
+        if (is_command(arg))
+          continue;
+        npaths++;
+      }
+      if (npaths == 0)
+        target = ".";
+      else {
+        usage(stderr, argv[0]);
+        return EXIT_FAILURE;
+      }
+    }
     return cmd_sync(target, verbose, dry_run);
   }
   case CMD_INIT:
@@ -104,7 +113,7 @@ int cmd_run(int argc, char **argv) {
       usage(stderr, argv[0]);
       return EXIT_FAILURE;
     }
-    return run_sync(argv, path, verbose, dry_run);
+    return cmd_sync(path, verbose, dry_run);
   }
   default:
     usage(stderr, argv[0]);

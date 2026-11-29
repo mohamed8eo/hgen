@@ -15,20 +15,23 @@ static const char *base = "build/test_project_walk_tree";
 
 static void setup_tree(void) {
   /* Tree:
-   * base/
+   * base/                    (has .hgen/ -> project root is base)
    *   src/
-   *     a.c          (collected)
-   *     notes.txt    (ignored: not .c)
-   *     vendor/      (ignored by .hgenignore)
+   *     a.c                  (collected)
+   *     notes.txt            (ignored: not .c)
+   *     vendor/
+   *       v.c                (ignored: .hgenignore "vendor/")
+   *     loop                 (symlink to "." -> dangling/self, skipped)
    *   build/
-   *     junk.c       (ignored by .hgenignore defaults: "build")
-   *   .hgenignore    (contains "vendor/")
-   *   loop -> base   (symlink loop)
+   *     junk.c               (ignored: default "build" rule)
+   *   .hgenignore            (contains "vendor/")
+   *   .hgen/                 (makes base the project root)
    */
   mkdir(base, 0755); /* ignore EEXIST */
   mkdir("build/test_project_walk_tree/src", 0755); /* ignore EEXIST */
   mkdir("build/test_project_walk_tree/src/vendor", 0755); /* ignore EEXIST */
   mkdir("build/test_project_walk_tree/build", 0755); /* ignore EEXIST */
+  mkdir("build/test_project_walk_tree/.hgen", 0755); /* ignore EEXIST */
 
   FILE *fp;
   fp = fopen("build/test_project_walk_tree/src/a.c", "w");
@@ -41,6 +44,11 @@ static void setup_tree(void) {
   if (fp != NULL)
     fclose(fp);
 
+  fp = fopen("build/test_project_walk_tree/src/vendor/v.c", "w");
+  CHECK(fp != NULL);
+  if (fp != NULL)
+    fclose(fp);
+
   fp = fopen("build/test_project_walk_tree/build/junk.c", "w");
   CHECK(fp != NULL);
   if (fp != NULL)
@@ -49,22 +57,25 @@ static void setup_tree(void) {
   fp = fopen("build/test_project_walk_tree/.hgenignore", "w");
   CHECK(fp != NULL);
   if (fp != NULL) {
-    fputs("vendor/\n", fp);
+    fputs("vendor/\nbuild\n", fp);
     fclose(fp);
   }
 
-  /* symlink loop: base/loop -> base */
-  symlink(base, "build/test_project_walk_tree/loop"); /* ignore EEXIST */
+  /* symlink to "." from inside src/ -> points to its own parent (a real loop). */
+  symlink(".", "build/test_project_walk_tree/src/loop"); /* ignore EEXIST */
 }
 
 static void teardown_tree(void) {
   remove("build/test_project_walk_tree/src/a.c");
   remove("build/test_project_walk_tree/src/notes.txt");
+  remove("build/test_project_walk_tree/src/vendor/v.c");
   remove("build/test_project_walk_tree/build/junk.c");
   remove("build/test_project_walk_tree/.hgenignore");
   rmdir("build/test_project_walk_tree/src/vendor");
   rmdir("build/test_project_walk_tree/build");
+  rmdir("build/test_project_walk_tree/src/loop");
   rmdir("build/test_project_walk_tree/src");
+  rmdir("build/test_project_walk_tree/.hgen");
   remove("build/test_project_walk_tree/loop");
   rmdir(base);
 }
@@ -106,7 +117,9 @@ static void free_pathlist(PathList *pl) {
 static void test_project_walk_collects_only_valid_c_files(void) {
   PathList pl = {NULL, 0, 0};
 
+  /* base/.hgen/ exists, so project_find_root(base) == base. */
   char *root = project_find_root(base);
+  CHECK(root != NULL);
   int rc = project_walk(base, root, collect_cb, &pl);
   free(root);
   CHECK_INT(rc, 0);
@@ -116,8 +129,8 @@ static void test_project_walk_collects_only_valid_c_files(void) {
   /* Only base/src/a.c should be collected:
    * - build/junk.c ignored (default "build" rule)
    * - src/notes.txt ignored (not .c)
-   * - src/vendor/ ignored (.hgenignore "vendor/")
-   * - loop/ symlink ignored (not a regular .c file via lstat)
+   * - src/vendor/v.c ignored (.hgenignore "vendor/")
+   * - src/loop/ symlink ignored (lstat skips symlinks)
    */
   CHECK_SIZE(pl.len, 1);
   if (pl.len >= 1) {

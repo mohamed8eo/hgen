@@ -103,6 +103,12 @@ hgen can also operate on whole directories:
 `sync` walks the target tree recursively. For every `.c` file it runs the
 generate/update pipeline and reports create/update/skip/error counts on stderr.
 
+**Finding the project root.** For a directory target, `sync` looks for the
+nearest parent folder (starting at the target itself) that contains a `.hgen/`
+directory, created by `hgen init`. That folder's `.hgenignore` supplies the
+ignore rules for the whole walk. If no `.hgen/` is found anywhere up to the
+filesystem root, built-in defaults are used and a hint is printed on stderr.
+
 ### Ignoring files (.hgenignore)
 
 A `.hgenignore` file in the project root tells `sync` which entries to skip.

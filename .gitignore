@@ -9,3 +9,6 @@ build/
 # Core dumps from crash debugging
 core
 core.*
+
+# Machine-local hgen state (not committed)
+.hgen/state
