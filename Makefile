@@ -13,7 +13,8 @@ TARGET := $(BUILD_DIR)/hgen
 
 TEST_SRCS := tests/test_scan.c tests/test_strip.c tests/test_fileio.c \
 	tests/test_header.c tests/test_structs.c tests/test_source.c \
-	tests/test_ignore.c tests/test_project.c tests/test_project_walk.c
+	tests/test_ignore.c tests/test_project.c tests/test_project_walk.c \
+	tests/test_config.c
 TEST_BINS := $(patsubst tests/%.c,$(BUILD_DIR)/%,$(TEST_SRCS))
 FIXTURES := $(BUILD_DIR)/fixtures
 
@@ -74,6 +75,10 @@ $(BUILD_DIR)/test_project: tests/test_project.c tests/test.h $(SRC_DIR)/project/
 $(BUILD_DIR)/test_project_walk: tests/test_project_walk.c tests/test.h $(SRC_DIR)/project/project.c $(SRC_DIR)/project/project.h $(SRC_DIR)/project/ignore.c $(SRC_DIR)/project/ignore.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ tests/test_project_walk.c $(SRC_DIR)/project/project.c $(SRC_DIR)/project/ignore.c
+
+$(BUILD_DIR)/test_config: tests/test_config.c tests/test.h $(SRC_DIR)/project/config.c $(SRC_DIR)/project/config.h $(SRC_DIR)/project/project.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ tests/test_config.c $(SRC_DIR)/project/config.c
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p $(dir $@)

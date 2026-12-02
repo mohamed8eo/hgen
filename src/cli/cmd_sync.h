@@ -1,6 +1,8 @@
 #ifndef CMD_SYNC_H
 #define CMD_SYNC_H
 
+#include "../sync/sync.h"
+
 typedef struct {
   int created, updated, unchanged, skipped, errors;
 } Stats;
@@ -8,8 +10,7 @@ typedef struct {
 /* on_file receives this through project_walk's void *ctx. */
 typedef struct {
   Stats stats;
-  int verbose;
-  int dry_run;
+  SyncOptions opts;
 } SyncCtx;
 
 void on_file(const char *path, void *ctx);

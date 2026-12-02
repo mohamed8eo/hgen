@@ -1,9 +1,13 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "sync.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "core/buf.h"
 #include "core/fileio.h"
@@ -94,6 +98,86 @@ static int has_exportable_items(const ItemList *items) {
   return 0;
 }
 
+/* The configured header_dir is relative to the project root. The header keeps
+   only the source basename: src/name.c -> <root>/<header_dir>/name.h. */
+static char *header_path_for(const char *c_path, size_t path_len,
+                             const SyncOptions *opt) {
+  char *local = header_path(c_path, path_len);
+  if (local == NULL)
+    return NULL;
+
+  const char *dir = opt != NULL && opt->config != NULL
+                        ? opt->config->header_dir
+                        : NULL;
+  if (dir == NULL || dir[0] == '\0' || opt->root == NULL)
+    return local;
+
+  const char *slash = strrchr(local, '/');
+  const char *name = slash != NULL ? slash + 1 : local;
+
+  int n = snprintf(NULL, 0, "%s/%s/%s", opt->root, dir, name) + 1;
+  if (n < 0) {
+    free(local);
+    return NULL;
+  }
+
+  char *joined = malloc((size_t)n);
+  if (joined == NULL) {
+    perror("malloc");
+    free(local);
+    return NULL;
+  }
+
+  snprintf(joined, (size_t)n, "%s/%s/%s", opt->root, dir, name);
+  free(local);
+  return joined;
+}
+
+/* Create every missing component of dir. Existing directories are fine. */
+static int make_dir(const char *dir) {
+  char *copy = strdup(dir);
+  if (copy == NULL)
+    return -1;
+
+  for (char *p = copy + 1; *p != '\0'; p++) {
+    if (*p != '/')
+      continue;
+    *p = '\0';
+    if (mkdir(copy, 0755) == -1 && errno != EEXIST) {
+      free(copy);
+      return -1;
+    }
+    *p = '/';
+  }
+
+  int rc = 0;
+  if (mkdir(copy, 0755) == -1 && errno != EEXIST) {
+    perror(copy);
+    rc = -1;
+  }
+  free(copy);
+  return rc;
+}
+
+/* Create the parent directory of path, if it has one. */
+static int ensure_parent_dir(const char *path) {
+  const char *slash = strrchr(path, '/');
+  if (slash == NULL || slash == path)
+    return 0;
+
+  size_t len = (size_t)(slash - path);
+  char *dir = malloc(len + 1);
+  if (dir == NULL)
+    return -1;
+
+  memcpy(dir, path, len);
+  dir[len] = '\0';
+
+  int rc = make_dir(dir);
+  free(dir);
+  return rc;
+}
+
 static void report(const char *c_path, const char *hpath, int created,
                    int updated, int source_changed, int dry_run) {
   fprintf(stderr, "hgen: %s: ", c_path);
@@ -115,7 +199,7 @@ static void report(const char *c_path, const char *hpath, int created,
   fputc('\n', stderr);
 }
 
-SyncResult sync_file(const char *c_path, int verbose, int dry_run) {
+SyncResult sync_file(const char *c_path, const SyncOptions *opt) {
   char *buf = NULL;
   char *result = NULL;
   char *old_text = NULL;
@@ -125,6 +209,8 @@ SyncResult sync_file(const char *c_path, int verbose, int dry_run) {
   ItemList items = {0};
   Buf out = {0};
   SyncResult rc = SYNC_ERROR;
+  int verbose = opt != NULL ? opt->verbose : 0;
+  int dry_run = opt != NULL ? opt->dry_run : 0;
   int created = 0;
   int updated = 0;
   int source_changed = 0;
@@ -151,7 +237,7 @@ SyncResult sync_file(const char *c_path, int verbose, int dry_run) {
     goto cleanup;
   }
 
-  hpath = header_path(c_path, path_len);
+  hpath = header_path_for(c_path, path_len, opt);
   if (hpath == NULL)
     goto cleanup;
 
@@ -178,6 +264,8 @@ SyncResult sync_file(const char *c_path, int verbose, int dry_run) {
   } else {
     created = 1;
     if (header_build(buf, result, hpath, &items, &out) != 0)
+      goto cleanup;
+    if (!dry_run && ensure_parent_dir(hpath) != 0)
       goto cleanup;
     if (!dry_run && write_file(hpath, out.data) != 0)
       goto cleanup;

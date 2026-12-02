@@ -3,6 +3,7 @@
 
 #define HGENDIR ".hgen"
 #define HGENIGNORE ".hgenignore"
+#define HGENCONFIG "config"
 
 typedef void (*FileCallback)(const char *path, void *ctx);
 /* start: where to walk.  root: where ignore rules come from (may be NULL). */

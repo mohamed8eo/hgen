@@ -24,6 +24,8 @@ Working:
   `#include "file.h"` only when it is missing, otherwise skipping it.
 - Printing one status line per file; dumping the generated header to stdout
   with `--verbose`, or previewing all writes with `--dry-run`.
+- Reading `.hgen/config` so headers can be written into a project subdirectory
+  such as `include/`.
 
 ## Building
 
@@ -127,6 +129,23 @@ case — no `.hgen/` or `.hgenignore` is created automatically.
 The rules are loaded once per walk, at the root, and passed down through the
 recursive directory traversal.
 
+### Configuration (.hgen/config)
+
+Project-wide settings live in `.hgen/config`. Lines use `key = value`; blank
+lines and lines starting with `#` are skipped, and unknown keys are ignored.
+The only key for now is `header_dir`:
+
+```ini
+# Write generated headers into <root>/include/<name>.h
+header_dir = include
+```
+
+The value is relative to the project root and may contain subdirectories
+(`header_dir = generated/include`). Absolute paths and paths containing a
+`..` component are rejected. If the file or key is absent, headers stay next
+to their `.c` file. Missing directories are created when a header is written;
+`--dry-run` still creates nothing.
+
 ## Project layout
 
 - `src/cli/` — command-line interface: `main.c` entry point, `cmd.c`/`cmd.h`
@@ -142,9 +161,11 @@ recursive directory traversal.
   `source.c` struct removal and `#include` detection/insertion in the `.c`.
 - `src/sync/` — per-file orchestration (`sync.c`/`sync.h`): strip → scan →
   header → source, with create/update/skip reporting.
-- `src/project/` — directory walking and ignore rules (`project.c`/`project.h`,
-  `ignore.c`/`ignore.h`): `project_walk` traverses a tree, `ignore_load`
-  parses `.hgenignore`, `ignore_match` decides whether to skip an entry.
+- `src/project/` — directory walking, ignore rules and configuration
+  (`project.c`/`project.h`, `ignore.c`/`ignore.h`, `config.c`/`config.h`):
+  `project_walk` traverses a tree, `ignore_load` parses `.hgenignore`,
+  `ignore_match` decides whether to skip an entry, and `config_load` reads
+  `.hgen/config`.
 - `tests/` — unit tests (`test_*.c` + `test.h`), integration fixtures under
   `tests/fixtures/`, and golden expected outputs under `tests/expected/`.
 - `build/` — build output (gitignored).

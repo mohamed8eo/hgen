@@ -189,7 +189,8 @@ int header_update(const char *old_text, const ItemList *list, Buf *out) {
   /* Search only after BEGIN: an END marker before it is not our block. */
   const char *last_e = last_end_marker(after_begin);
   if (last_e == NULL) {
-    fprintf(stderr, "END marker not found after BEGIN; refusing to touch the header\n");
+    fprintf(stderr,
+            "END marker not found after BEGIN; refusing to touch the header\n");
     return -1;
   }
 
